@@ -93,7 +93,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #9fd0ff;outline-offse
   <div class="sheet" id="sheet" hidden>
     <header><h2 id="shT">Guide</h2><button class="pill" id="shX" type="button">Close</button></header>
     <div id="shGuide">
-      <p>Matt has four stages to cross before he reaches Kathryn at the altar. The run doesn't end there: after the wedding, Kathryn runs with him and every lap is another year of married life, each one faster, with an anniversary bonus at the end of every year. Score multiplies by the lap you're on. Dumplings, controllers, cowboy hats, cupcakes and running shoes are gains: the more you grab, the bigger Matt gets, across 21 levels from Noodle Arms to The Casey Colossus. When you wipe out, he tries to lift Kathryn, and how that goes depends on how big he got. Grab anything with a glowing ring. Everything else ends your run. The first time each obstacle shows up, it's labeled JUMP or SLIDE.</p>
+      <p>Matt has four stages to cross before he reaches Kathryn at the altar. The run doesn't end there: after the wedding, Kathryn runs with him and every lap is another year of married life, each one faster, with an anniversary bonus at the end of every year. Score multiplies by the lap you're on. Dumplings, controllers, cowboy hats, cupcakes and running shoes are gains worth 50 points each (more in later years): the more you grab, the bigger Matt gets, across 21 levels from Noodle Arms to The Casey Colossus. When you wipe out, he tries to lift Kathryn, and how that goes depends on how big he got. Grab anything with a glowing ring. Everything else ends your run. The first time each obstacle shows up, it's labeled JUMP or SLIDE.</p>
       <p>Controls: touch anywhere on the left half of the screen to jump. Hold longer to jump higher, tap for a short hop. Tap anywhere on the right half, or swipe down, to slide. The blue button (or swiping down) slides. On a keyboard, Space jumps and the down arrow slides.</p>
       <h3>Grab</h3><ul class="chips" id="lgGrab"></ul>
       <h3>Jump over</h3><ul class="chips" id="lgJump"></ul>
@@ -327,9 +327,9 @@ function collect(q){const p=S.p;
  if(q.k==='boba'){p.boost=2;S.score+=50;pop('BOBA BOOST!',PX+40,GY-60,'#ff8fc0');spark(q)}
  else if(q.k==='ball'){S.devo={t:5,x:S.devo?S.devo.x:-24};S.score+=50;pop('DEVO!',PX+40,GY-60,'#d7f24a');spark(q)}
  else if(q.k==='pcake'){p.shield=true;S.score+=50;pop('SHIELD!',PX+40,GY-60,'#ffd23f');spark(q)}
- else{const L0=curLv();S.gains++;S.score+=25;spark(q);const L1=curLv();if(L1>L0){if(S.wedcel)S.pendLv=L1;else levelUp(L1)}}}
+ else{const L0=curLv(),pts=50*S.lap;S.gains++;S.score+=pts;S.gainPop={n:(S.gainPop&&S.gainPop.t>0?S.gainPop.n:0)+pts,t:.9};spark(q);const L1=curLv();if(L1>L0){if(S.wedcel)S.pendLv=L1;else levelUp(L1)}}}
 function spark(q){const x=q.x+4,y=GY+q.dy+4;for(let i=0;i<7;i++){const a=i/7*Math.PI*2;S.sparks.push({x,y,vx:Math.cos(a)*55,vy:Math.sin(a)*55,l:.35})}}
-function levelUp(L){S.lvlup={t:2.4,L};S.flash=.18;S.nObs=Math.max(S.nObs,110);
+function levelUp(L){S.lvlup={t:2.4,L,bonus:250*L};S.score+=250*L;S.flash=.18;S.nObs=Math.max(S.nObs,110);
  for(const o of S.obs)if(o.x>PX-4){o.dead=true;for(let i=0;i<6;i++){const a=i/6*Math.PI*2;S.sparks.push({x:o.x+o.w/2,y:o.y+o.h/2,vx:Math.cos(a)*40,vy:Math.sin(a)*40,l:.5,c:'#ffffff'})}}
  S.obs=S.obs.filter(o=>!o.dead)}
 function update(dt){
@@ -337,7 +337,7 @@ function update(dt){
  for(const k of S.sparks){k.x+=k.vx*dt;k.y+=k.vy*dt;k.l-=dt}S.sparks=S.sparks.filter(k=>k.l>0);
  for(const k of S.conf){k.y+=k.vy*dt;k.x+=Math.sin(k.y*.08+k.ph)*12*dt;k.l-=dt}S.conf=S.conf.filter(k=>k.l>0&&k.y<GY);
  if(S.wedcel&&S.mode==='play'){const cols=['#ffd23f','#ff8fc0','#9fd0ff','#ffffff','#d7f24a'];for(let i=0;i<Math.ceil(dt*60);i++)S.conf.push({x:Math.random()*W,y:-4,vy:28+Math.random()*30,ph:Math.random()*6,l:6,c:cols[Math.floor(Math.random()*5)]})}
- S.pj=Math.max(0,S.pj-dt);S.ps=Math.max(0,S.ps-dt);S.flash=Math.max(0,S.flash-dt);
+ S.pj=Math.max(0,S.pj-dt);S.ps=Math.max(0,S.ps-dt);S.flash=Math.max(0,S.flash-dt);if(S.gainPop)S.gainPop.t-=dt;
  if(S.mode==='title'){amb+=55*dt;S.p.run+=dt*7;S.p.y=GY;return}
  if(S.mode!=='play'){S.endT+=dt;if(!S.shown&&S.endT>(S.mode==='win'?1.8:.6)){S.shown=true;showRes()}return}
  if(S.wedcel){S.wedcel.t-=dt;if(S.wedcel.t<=0){S.wedcel=null;S.banner=2.4;if(S.pendLv){const L=S.pendLv;S.pendLv=0;levelUp(L)}}else{const e=5.5-S.wedcel.t;dt*=e<3.5?.012:.012+.988*Math.pow((e-3.5)/2,2)}}
@@ -391,7 +391,7 @@ function draw(){
  for(const o of S.obs){SIL='#140a12';for(const[dx,dy]of[[-1,0],[1,0],[0,-1],[0,1]]){g.save();g.translate(dx,dy);drawOb(o);g.restore()}SIL=null;drawOb(o);if(o.tip&&S.mode==='play'){const cx=Math.round(o.x+o.w/2),ty=Math.round(o.y)-(o.t==='rsvp'?12:10),col=o.tip==='JUMP'?'#ff6b5a':'#9fd0ff';txt(o.tip,cx,ty-6,8,col);R(cx-3,ty-1,7,1,col);R(cx-2,ty,5,1,col);R(cx-1,ty+1,3,1,col);R(cx,ty+1,1,2,col)}}
  for(const q of S.pk)drawPk(q.k,Math.round(q.x),Math.round(GY+q.dy+Math.sin(q.b)*1.5));
  const f=Math.floor(p.run)%4,air=p.y<GY-.5,m=S.mode==='over'?'slide':(p.slide>0&&!air?'slide':air?'air':'run');
- if(S.mode==='title')drawDevo(PX+34,GY,f);else if(S.devo&&S.mode==='play')drawDevo(Math.round(S.devo.x),GY,f);
+ if(S.mode==='title')drawDevo(PX+34,GY,f);else if(S.devo&&S.mode==='play'&&!(S.devo.t>0&&S.devo.t<1.5&&Math.floor(T*8)%2))drawDevo(Math.round(S.devo.x),GY,f);
  if(S.mode==='win'){const dx=Math.min(PX-28,-24+S.endT*70);drawDevo(Math.round(dx),GY,Math.floor(S.endT*8)%4);if(dx>=PX-28){g.strokeStyle='#ffd23f';g.lineWidth=1.5;g.beginPath();g.arc(PX-7,GY-9,2.5,0,7);g.stroke()}}
  if(p.boost>0&&S.mode==='play'){g.globalAlpha=.3;drawMatt(PX-8,Math.round(p.y),f,m);g.globalAlpha=.15;drawMatt(PX-16,Math.round(p.y),f,m);g.globalAlpha=1}
  if(S.wed&&S.mode!=='title'){const kx=PX-22,hop=S.mode==='play'&&S.obs.some(o=>!o.air&&o.x<kx+18&&o.x+o.w>kx-4)?16:0;g.save();g.translate(2*kx+15,0);g.scale(-1,1);drawKat(kx,GY-hop-(S.mode==='play'?Math.floor(p.run)%2:0));g.restore()}
@@ -399,8 +399,8 @@ function draw(){
  if(S.hearts>0&&S.mode==='play'){const b=Math.round(Math.sin(T*4)*2);g.globalAlpha=Math.min(1,S.hearts);heart(PX-12,GY-40+b);heart(PX+4,GY-48-b);heart(PX+16,GY-38+b);g.globalAlpha=1}
  if(p.shield&&S.mode==='play'){g.strokeStyle='#ffd23f';g.lineWidth=1;g.beginPath();g.arc(PX+8,p.y-12,15,0,7);g.stroke()}
  if(S.mode==='title'||S.mode==='play')controls(S.mode==='title'?.55:1);
- if(S.mode==='play'){prog();txt(Math.floor(S.score).toLocaleString(),6,24,8,'#fff','left');{const L=curLv();txt('LV '+L,W-6,24,8,'#ffe9a0','right');if(L<LV_AT.length){const a=L?LV_AT[L-1]:0,fr=(S.gains-a)/(LV_AT[L]-a);R(W-40,31,34,3,'rgba(0,0,0,.55)');R(W-40,31,Math.round(34*fr),3,'#ffd23f')}}if(S.lap>1)txt('YEAR '+(S.lap-1),W/2,24,8,'#ff8fc0');
-  const s=S.groom?'GROOM MODE':p.boost>0?'BOBA BOOST':S.devo&&S.devo.t>0?'DEVO IS HERDING':p.shield?'SHIELDED':'';if(s)txt(s,W/2,38,8,'#ffd23f')}
+ if(S.mode==='play'){prog();const gp=S.gainPop&&S.gainPop.t>0,sc=Math.floor(S.score).toLocaleString();txt(sc,6,24,8,gp?'#ffd23f':'#fff','left');if(gp){g.globalAlpha=Math.min(1,S.gainPop.t*3);txt('+'+S.gainPop.n,6+sc.length*8+4,24-Math.round((.9-S.gainPop.t)*6),8,'#ffd23f','left');g.globalAlpha=1}{const L=curLv();txt('LV '+L,W-6,24,8,'#ffe9a0','right');if(L<LV_AT.length){const a=L?LV_AT[L-1]:0,fr=(S.gains-a)/(LV_AT[L]-a);R(W-40,31,34,3,'rgba(0,0,0,.55)');R(W-40,31,Math.round(34*fr),3,'#ffd23f')}}if(S.lap>1)txt('YEAR '+(S.lap-1),W/2,24,8,'#ff8fc0');
+  const s=S.groom?'GROOM MODE':p.boost>0?'BOBA BOOST':S.devo&&S.devo.t>0?(S.devo.t<1.5?(Math.floor(T*4)%2?'DEVO LEAVING':''):'DEVO IS HERDING'):p.shield?'SHIELDED':'';if(s)txt(s,W/2,38,8,'#ffd23f')}
  for(const k of S.sparks){g.globalAlpha=Math.min(1,k.l*3);R(k.x-1,k.y-1,2,2,k.c||'#ffe27a');g.globalAlpha=1}
  if(S.mode==='play'){for(const k of S.conf)R(k.x,k.y,2,3,k.c)}
  if(S.wedcel&&S.mode==='play'){const e=5.5-S.wedcel.t,a=Math.min(1,e/.25,S.wedcel.t/.5),by=Math.round(GY*.3);g.globalAlpha=a*.14;R(0,0,W,GY,'#ff8fc0');g.globalAlpha=a;
@@ -411,7 +411,7 @@ function draw(){
  if(S.lvlup&&S.mode==='play'){const u=S.lvlup,a=Math.min(1,u.t/.4,(2.4-u.t)/.15),by=Math.round(GY*.36),pz=1+.08*Math.max(0,1-(2.4-u.t)*4);g.globalAlpha=a*.12;R(0,0,W,GY,'#ffd23f');g.globalAlpha=a;
   R(0,by-30,W,64,'rgba(16,8,22,.82)');R(0,by-30,W,2,'#ffd23f');R(0,by+32,W,2,'#ffd23f');
   g.save();g.translate(W/2,by-12);g.scale(pz,pz);txt('LEVEL UP!',0,0,16,'#ffd23f');g.restore();
-  const nm=LVN[u.L].toUpperCase(),fs=nm.length*12<=W-12?12:10;txt('LV '+u.L,W/2,by+8,8,'#ff8fc0');txt(nm,W/2,by+22,fs,'#fff');g.globalAlpha=1}
+  const nm=LVN[u.L].toUpperCase(),fs=nm.length*12<=W-12?12:10;txt('LV '+u.L+'   +'+u.bonus.toLocaleString(),W/2,by+8,8,'#ff8fc0');txt(nm,W/2,by+22,fs,'#fff');g.globalAlpha=1}
  for(const t of S.pops){g.globalAlpha=Math.min(1,t.l*2);const hw=t.s.length*4+3;txt(t.s,Math.max(hw,Math.min(W-hw,t.x)),t.y,8,t.col);g.globalAlpha=1}
  if(S.mode==='play'&&S.banner>0&&!S.wedcel){g.globalAlpha=Math.min(1,S.banner*2);const by=Math.round(GY*.3);R(0,by,W,42,'rgba(16,8,22,.75)');
   const up=S.altar&&!S.altar.done,nm=up?(S.wed?'ANNIVERSARY #'+(S.annis+1):'THE ALTAR'):STAGES[S.stage].toUpperCase();txt(up?'COMING UP':(S.lap>1?'YEAR '+(S.lap-1)+' - STAGE '+(S.stage+1)+'/4':'STAGE '+(S.stage+1)+' OF 4'),W/2,by+13,8,'#ffd23f');txt(nm,W/2,by+29,nm.length*10<=W-8?10:8,'#fff');g.globalAlpha=1}
