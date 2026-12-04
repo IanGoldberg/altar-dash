@@ -456,7 +456,7 @@ const endP=e=>{delete sw[e.pointerId];if(jp.delete(e.pointerId)&&!jp.size)releas
 $('again').addEventListener('click',start);$('replay').addEventListener('click',()=>{if(S.shown)S.endT=.6});
 
 /* ---------- sheets ---------- */
-function openSheet(which){$('sheet').hidden=false;$('shGuide').hidden=which!=='guide';$('shScores').hidden=which!=='scores';$('shT').textContent=which==='guide'?'Guide':'High scores';$('sheet').scrollTop=0;renderBoard();$('shX').focus()}
+function openSheet(which){$('sheet').hidden=false;$('shGuide').hidden=which!=='guide';$('shScores').hidden=which!=='scores';$('shT').textContent=which==='guide'?'Guide':'Leaderboard';$('sheet').scrollTop=0;renderBoard();if(which==='scores')loadBoard();$('shX').focus()}
 function closeSheet(){$('sheet').hidden=true}
 $('mGuide').addEventListener('click',()=>openSheet('guide'));$('mScores').addEventListener('click',()=>openSheet('scores'));$('shX').addEventListener('click',closeSheet);
 const fsEl=gameEl;
@@ -489,35 +489,31 @@ $('copy').addEventListener('click',()=>{const where=S.lap>1?'got married and sur
  const show=()=>{$('cm').textContent='Copy this: '+t};
  try{navigator.clipboard.writeText(t).then(()=>{$('cm').textContent='Copied. Paste it in the group chat.'},show)}catch(e){show()}});
 
-let db=null,canPost=null,shared=[],bstate='loading';
+const SB_URL='https://ipakpuaaadcpdmqkpjze.supabase.co',SB_KEY='sb_publishable_2ndqy3YaTuWLWEUzBmj6Ug_5vX8hiJi';
+let shared=[],bstate='loading',loading=false;
 const getLocal=()=>{try{const a=JSON.parse(localStorage.getItem('ccc-scores')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}};
 const setLocal=a=>{try{localStorage.setItem('ccc-scores',JSON.stringify(a))}catch(e){}};
-function renderBoard(){const all=shared.map(x=>Object.assign({},x,{dev:false})).concat(getLocal().map(x=>Object.assign({},x,{dev:true})));
- all.sort((a,b)=>b.score-a.score);const top=all.slice(0,10),ol=$('list');ol.textContent='';
- for(const e of top){const li=document.createElement('li'),n=document.createElement('span'),s=document.createElement('span'),k=document.createElement('span');
-  n.className='n';n.textContent=String(e.name||'Someone').slice(0,14);s.className='s';s.textContent=(Math.floor(Number(e.score))||0).toLocaleString();
-  k.className='c';k.textContent=(e.where?String(e.where)+' · ':'')+String(e.cake||'')+(e.dev?' · saved on this phone':'');li.append(n,s,k);ol.append(li)}
- $('bm').textContent=bstate==='loading'?'Loading the board…':bstate==='slow'?"The crew board can't be reached right now. Showing this phone's scores.":bstate==='off'?(top.length?"Scores from this phone. Use Copy score after a run to brag in the group chat.":"No scores on this phone yet. Set the bar."):(top.length?'':'No scores yet. Set the bar.')}
-async function initDb(){
- if(!window.claude||typeof claude.use!=='function'){bstate='off';renderBoard();return}
- try{db=await claude.use('db');const u=await claude.use('user');
-  if(u&&typeof u.can==='function'){try{canPost=await u.can('data.write')}catch(e){}}
-  if(!db){bstate='off';renderBoard();return}
-  const timer=setTimeout(()=>{if(bstate==='loading'){bstate='slow';renderBoard()}},10000);
-  db.collection('scores').orderBy('score','desc').limit(10).onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(timer);bstate='ok';
-   shared=s.docs.map(d=>{const v=d.data()||{};return{name:String(v.name||'Someone'),score:Number(v.score)||0,cake:String(v.cake||''),where:String(v.where||'')}});renderBoard()},
-   ()=>{clearTimeout(timer);bstate='off';renderBoard()});
- }catch(e){bstate='off';renderBoard()}}
-renderBoard();initDb();
-
+function renderBoard(){const all=shared.map(x=>Object.assign({},x,{dev:false})).concat(bstate==='ok'?[]:getLocal().map(x=>Object.assign({},x,{dev:true})));
+ all.sort((a,b)=>b.score-a.score);const seen=new Set(),top=[];for(const e of all){const k=String(e.name||'').trim().toLowerCase();if(seen.has(k))continue;seen.add(k);top.push(e);if(top.length>=15)break}
+ const ol=$('list');ol.textContent='';
+ for(const e of top){const li=document.createElement('li'),n=document.createElement('span'),sc=document.createElement('span'),k=document.createElement('span');
+  n.className='n';n.textContent=String(e.name||'Someone').slice(0,14);sc.className='s';sc.textContent=(Math.floor(Number(e.score))||0).toLocaleString();
+  k.className='c';k.textContent=(e.detail?String(e.detail):[e.where,e.cake].filter(Boolean).join(' · '))+(e.dev?' · saved on this phone':'');li.append(n,sc,k);ol.append(li)}
+ $('bm').textContent=bstate==='loading'?'Loading the leaderboard…':bstate==='off'?"Couldn't reach the online leaderboard. Showing this phone's scores.":(top.length?"Everyone's best score. Post yours after a run.":'No scores yet. Set the bar.')}
+async function loadBoard(){if(loading)return;loading=true;
+ try{const r=await fetch(SB_URL+'/rest/v1/scores?select=name,score,detail&order=score.desc&limit=300',{headers:{apikey:SB_KEY},cache:'no-store'});if(!r.ok)throw new Error(r.status);
+  const d=await r.json();shared=(Array.isArray(d)?d:[]).map(v=>({name:String(v.name||'Someone'),score:Number(v.score)||0,detail:String(v.detail||'')}));bstate='ok'}
+ catch(e){bstate='off'}loading=false;renderBoard()}
+renderBoard();loadBoard();setInterval(()=>{if(!$('sheet').hidden&&!$('shScores').hidden)loadBoard()},20000);
 $('post').addEventListener('submit',async e=>{e.preventDefault();if(posted)return;
  if(S.groomUsed){$('pm').textContent="Groom Mode runs don't count. Nice try.";return}
  const name=$('tag').value.trim().slice(0,14)||'Anonymous';try{localStorage.setItem('ccc-tag',name)}catch(err){}
- const entry={name,score:Math.floor(S.score),lap:S.lap,where:whereTxt(),cake:'Lv '+curLv()+' '+LVN[curLv()],at:Date.now()};
+ const L=curLv(),detail=(whereTxt()+' · Lv '+L+' '+LVN[L]+' · '+LIFT[liftType(L)][2]).slice(0,120),score=Math.min(10000000,Math.floor(S.score));
  posted=true;$('pb').disabled=true;$('pm').textContent='Posting…';$('tag').blur();
- if(db&&canPost!==false&&bstate!=='off'){try{await db.collection('scores').add(entry);$('pm').textContent='Posted to the crew board.';return}catch(err){canPost=false}}
- const a=getLocal();a.push(entry);a.sort((p,q)=>q.score-p.score);setLocal(a.slice(0,25));
- $('pm').textContent='Saved to the scores on this phone.';renderBoard()});
+ try{const r=await fetch(SB_URL+'/rest/v1/scores',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({name,score,detail})});if(!r.ok)throw new Error(r.status);
+  $('pm').textContent='Posted to the leaderboard. Tap Scores to see where you rank.';loadBoard();return}
+ catch(err){const a=getLocal();a.push({name,score,detail,at:Date.now()});a.sort((p,q)=>q.score-p.score);setLocal(a.slice(0,25));
+  $('pm').textContent="Couldn't reach the leaderboard, so this score is saved on this phone.";renderBoard()}});
 }
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
